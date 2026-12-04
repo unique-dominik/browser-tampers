@@ -1,13 +1,9 @@
 // ==UserScript==
 // @name        Github-Actions-Rerun-Failed
-// @version     1.0.0
+// @version     2.0.0
 // @description Adds a re-run button to failed GitHub Actions checks on pull requests
 // @match       https://github.com/*
-// @grant       GM_xmlhttpRequest
-// @grant       GM_getValue
-// @grant       GM_setValue
-// @grant       GM_registerMenuCommand
-// @connect     api.github.com
+// @grant       none
 // ==/UserScript==
 
 (function () {
@@ -17,41 +13,33 @@
   const FAILED = /Fail(ing|ed) after/i;
   const MARK = 'tm-rerun-failed';
 
-  function askToken() {
-    const token = prompt('GitHub token with Actions: write') ?? '';
-    GM_setValue('token', token.trim());
-    return token.trim();
+  async function findRerunForm(jobPath, jobId) {
+    const page = await fetch(jobPath, { credentials: 'same-origin' });
+    if (!page.ok) throw new Error(`Job page: ${page.status}`);
+    const doc = new DOMParser().parseFromString(await page.text(), 'text/html');
+    return [...doc.querySelectorAll('form[action*="rerun"], form[action*="rerequest"]')].find(
+      (form) => form.getAttribute('action').includes(jobId) || [...form.elements].some((el) => el.value === jobId)
+    );
   }
 
-  GM_registerMenuCommand('Set GitHub token', askToken);
-
-  function rerun([, owner, repo, job], btn) {
-    const token = GM_getValue('token') || askToken();
-    if (!token) return;
+  async function rerun(jobPath, jobId, btn) {
     btn.disabled = true;
     btn.textContent = '…';
-    GM_xmlhttpRequest({
-      method: 'POST',
-      url: `https://api.github.com/repos/${owner}/${repo}/actions/jobs/${job}/rerun`,
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
-      onload: (res) => {
-        if (res.status === 201) {
-          btn.textContent = '✓';
-          return;
-        }
-        let message = `${res.status}`;
-        try {
-          message = JSON.parse(res.responseText).message ?? message;
-        } catch {}
-        btn.textContent = '✗';
-        btn.title = message;
-        btn.disabled = false;
-      },
-      onerror: () => {
-        btn.textContent = '✗';
-        btn.disabled = false;
-      },
-    });
+    try {
+      const form = await findRerunForm(jobPath, jobId);
+      if (!form) throw new Error('No re-run form for this job (run still in progress or no write access?)');
+      const res = await fetch(form.getAttribute('action'), {
+        method: 'POST',
+        body: new FormData(form),
+        credentials: 'same-origin',
+      });
+      if (!res.ok) throw new Error(`Re-run: ${res.status}`);
+      btn.textContent = '✓';
+    } catch (error) {
+      btn.textContent = '✗';
+      btn.title = error.message;
+      btn.disabled = false;
+    }
   }
 
   function failedRow(link) {
@@ -75,7 +63,7 @@
       btn.addEventListener('click', (event) => {
         event.preventDefault();
         event.stopPropagation();
-        rerun(match, btn);
+        rerun(match[0], match[3], btn);
       });
       link.after(btn);
     }

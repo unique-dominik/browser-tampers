@@ -5,7 +5,7 @@ Tampermonkey userscripts that tweak the sites I use every day.
 | Script | What it does |
 | --- | --- |
 | [github-actions-search](github-actions-search.user.js) | Loads all workflows and adds a filter box to the GitHub Actions sidebar |
-| [github-actions-rerun-failed](github-actions-rerun-failed.user.js) | Adds a re-run button to failed Actions checks on pull requests; needs a token with Actions: write, set via the Tampermonkey menu |
+| [github-actions-rerun-failed](github-actions-rerun-failed.user.js) | Adds a re-run button to failed Actions checks on pull requests using your logged-in session |
 
 ## Install
 
@@ -28,8 +28,7 @@ Tracks `main`; whatever lands there runs in your browser.
    - [github-actions-rerun-failed.user.js](https://raw.githubusercontent.com/unique-dominik/browser-tampers/main/github-actions-rerun-failed.user.js)
 2. Tampermonkey opens its install page; click **Install**.
    Alternatively: Tampermonkey dashboard → **Utilities** → **Import from URL** → paste the link.
-3. For the rerun script: Tampermonkey menu → **Set GitHub token** (Actions: write).
-4. Turn on auto-update:
+3. Turn on auto-update:
    - Per script: dashboard → script → **Settings** → **Updates**: tick **Check for updates** and confirm the **Update URL** is the raw `main` link above.
 
 Updates install only when `@version` is higher than the installed one, so every change on `main` bumps `@version`.
